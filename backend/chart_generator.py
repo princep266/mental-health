@@ -16,47 +16,87 @@ warnings.filterwarnings('ignore')  # Suppress matplotlib warnings
 
 
 def get_severity_level(score, max_score, assessment_type):
-    """Determine severity level based on score and assessment type"""
-    percentage = (score / max_score) * 100
+    """Determine severity level based on score and assessment type (DASS-21)
+    
+    Note: Scores must be converted (raw score * 2) before calling this function.
+    The severity table uses converted scores (0-42 range).
+    
+    DASS-21 Severity Ratings Table:
+    - Depression: Normal (0-9), Mild (10-13), Moderate (14-20), Severe (21-27), Extremely Severe (28+)
+    - Anxiety: Normal (0-7), Mild (8-9), Moderate (10-14), Severe (15-19), Extremely Severe (20+)
+    - Stress: Normal (0-14), Mild (15-18), Moderate (19-25), Severe (26-33), Extremely Severe (34+)
+    """
+    # Check for specific subscale first (order matters)
+    if 'Depression' in assessment_type:
+        # Depression: Normal (0-9), Mild (10-13), Moderate (14-20), Severe (21-27), Extremely Severe (28+)
+        if score <= 9:
+            return 'Normal'
+        elif score <= 13:
+            return 'Mild'
+        elif score <= 20:
+            return 'Moderate'
+        elif score <= 27:
+            return 'Severe'
+        else:
+            return 'Extremely Severe'
 
-    if 'Depression' in assessment_type or 'PHQ' in assessment_type:
-        if score <= 4:
-            return 'Minimal'
+    elif 'Anxiety' in assessment_type:
+        # Anxiety: Normal (0-7), Mild (8-9), Moderate (10-14), Severe (15-19), Extremely Severe (20+)
+        if score <= 7:
+            return 'Normal'
         elif score <= 9:
             return 'Mild'
         elif score <= 14:
             return 'Moderate'
         elif score <= 19:
-            return 'Moderately Severe'
-        else:
             return 'Severe'
+        else:
+            return 'Extremely Severe'
 
-    elif 'Anxiety' in assessment_type or 'GAD' in assessment_type:
-        if score <= 4:
-            return 'Minimal'
-        elif score <= 9:
+    elif 'Stress' in assessment_type:
+        # Stress: Normal (0-14), Mild (15-18), Moderate (19-25), Severe (26-33), Extremely Severe (34+)
+        if score <= 14:
+            return 'Normal'
+        elif score <= 18:
             return 'Mild'
-        elif score <= 14:
+        elif score <= 25:
             return 'Moderate'
-        else:
+        elif score <= 33:
             return 'Severe'
-
-    elif 'Stress' in assessment_type or 'PSS' in assessment_type:
-        if percentage <= 25:
-            return 'Low'
-        elif percentage <= 50:
-            return 'Moderate'
-        elif percentage <= 75:
-            return 'High'
         else:
-            return 'Very High'
+            return 'Extremely Severe'
+
+    # Fallback: if DASS is mentioned but subscale unclear, default to Depression ranges
+    elif 'DASS' in assessment_type:
+        if score <= 9:
+            return 'Normal'
+        elif score <= 13:
+            return 'Mild'
+        elif score <= 20:
+            return 'Moderate'
+        elif score <= 27:
+            return 'Severe'
+        else:
+            return 'Extremely Severe'
 
     return 'Unknown'
 
 
-def create_semi_donut_chart(score, max_score, title, color, size=(7, 4)):
-    """Create a modern semi-donut chart with gradient effects and smooth animations"""
+def create_semi_donut_chart(score, max_score, title, color, converted_score=None, size=(7, 4)):
+    """Create a modern semi-donut chart with gradient effects and smooth animations
+    
+    Args:
+        score: Raw score for display (0-21 for DASS-21)
+        max_score: Maximum score for display (21 for DASS-21)
+        title: Chart title
+        color: Chart color
+        converted_score: Converted score (0-42) for severity calculation (required for DASS-21)
+        size: Figure size
+    """
     try:
+        # Use converted score for severity calculation (DASS-21: multiply raw score by 2)
+        # The severity table uses converted scores (0-42 range)
+        severity_score = converted_score if converted_score is not None else (score * 2)
         percentage = min((score / max_score) * 100, 100)
 
         # Create figure with gradient background
@@ -142,7 +182,9 @@ def create_semi_donut_chart(score, max_score, title, color, size=(7, 4)):
                          edgecolor='#cbd5e1', linewidth=1, alpha=0.9))
 
         # --- Professional Severity Badge ---
-        severity = get_severity_level(score, max_score, title)
+        # Use converted score (0-42) for severity calculation according to DASS-21 table
+        # The severity_score is already the converted score (raw * 2)
+        severity = get_severity_level(severity_score, 42, title)
         
         # Background glow effect for severity badge
         from matplotlib.patches import FancyBboxPatch
@@ -188,12 +230,18 @@ def create_semi_donut_chart(score, max_score, title, color, size=(7, 4)):
 
 
 def generate_assessment_charts(depression_score, anxiety_score, stress_score):
-    """Generate all three assessment charts"""
+    """Generate all three assessment charts (DASS-21)"""
     try:
+        # DASS-21 raw scores: 0-21 per subscale (display)
+        # Convert to DASS-42 equivalent (0-42) for severity calculation
+        depression_converted = depression_score * 2
+        anxiety_converted = anxiety_score * 2
+        stress_converted = stress_score * 2
+        
         charts = {
-            'depression': create_semi_donut_chart(depression_score, 27, 'Depression (PHQ-9)', '#ef4444'),
-            'anxiety': create_semi_donut_chart(anxiety_score, 21, 'Anxiety (GAD-7)', '#f59e0b'),
-            'stress': create_semi_donut_chart(stress_score, 40, 'Stress (PSS-10)', '#8b5cf6')
+            'depression': create_semi_donut_chart(depression_score, 21, 'Depression (DASS-21)', '#ef4444', depression_converted),
+            'anxiety': create_semi_donut_chart(anxiety_score, 21, 'Anxiety (DASS-21)', '#f59e0b', anxiety_converted),
+            'stress': create_semi_donut_chart(stress_score, 21, 'Stress (DASS-21)', '#8b5cf6', stress_converted)
         }
         return {
             'success': True,
@@ -208,18 +256,24 @@ def generate_assessment_charts(depression_score, anxiety_score, stress_score):
 
 
 def create_combined_chart(depression_score, anxiety_score, stress_score, size=(18, 6)):
-    """Create a combined figure with all charts side-by-side (smooth arcs)"""
+    """Create a combined figure with all charts side-by-side (smooth arcs) - DASS-21"""
     fig, axes = plt.subplots(1, 3, figsize=size, facecolor='white')
-    fig.suptitle('Assessment Results Charts', fontsize=22, fontweight='bold',
+    fig.suptitle('DASS-21 Assessment Results Charts', fontsize=22, fontweight='bold',
                  color='#1e293b', y=0.96)
 
+    # DASS-21 raw scores: 0-21 per subscale (for display)
+    # Convert to DASS-42 equivalent (0-42) for severity calculation
+    depression_converted = depression_score * 2
+    anxiety_converted = anxiety_score * 2
+    stress_converted = stress_score * 2
+    
     chart_data = [
-        (depression_score, 27, 'Depression (PHQ-9)', '#ef4444'),
-        (anxiety_score, 21, 'Anxiety (GAD-7)', '#f59e0b'),
-        (stress_score, 40, 'Stress (PSS-10)', '#8b5cf6')
+        (depression_score, 21, 'Depression (DASS-21)', '#ef4444', depression_converted),
+        (anxiety_score, 21, 'Anxiety (DASS-21)', '#f59e0b', anxiety_converted),
+        (stress_score, 21, 'Stress (DASS-21)', '#8b5cf6', stress_converted)
     ]
 
-    for i, (score, max_score, title, color) in enumerate(chart_data):
+    for i, (score, max_score, title, color, converted_score) in enumerate(chart_data):
         ax = axes[i]
         ax.set_xlim(-1.1, 1.1)
         ax.set_ylim(-0.3, 1.05)
@@ -227,6 +281,7 @@ def create_combined_chart(depression_score, anxiety_score, stress_score, size=(1
         ax.axis('off')
 
         percentage = min((score / max_score) * 100, 100)
+        severity_score = converted_score  # Use converted score for severity
         outer_radius, inner_radius = 0.9, 0.55
         center = (0, 0)
 
@@ -269,7 +324,8 @@ def create_combined_chart(depression_score, anxiety_score, stress_score, size=(1
         ax.text(0, -0.35, title, fontsize=12, fontweight='bold',
                 ha='center', va='center', color='#1e293b')
 
-        severity = get_severity_level(score, max_score, title)
+        # Use converted score (0-42) for severity calculation according to DASS-21 table
+        severity = get_severity_level(severity_score, 42, title)
         ax.text(0, -0.55, severity, fontsize=14, fontweight='bold',
                 ha='center', va='center', color=color,
                 bbox=dict(boxstyle="round,pad=0.2",
@@ -286,10 +342,11 @@ def create_combined_chart(depression_score, anxiety_score, stress_score, size=(1
 
 
 def test_chart_generation():
-    """Quick visual test"""
-    charts = generate_assessment_charts(22, 21, 18)
-    combined = create_combined_chart(22, 21, 18)
-    print("✅ Charts generated successfully (smooth arcs, no gaps)")
+    """Quick visual test with DASS-21 scores"""
+    # Test with sample DASS-21 raw scores (0-21 range)
+    charts = generate_assessment_charts(7.5, 6, 10)  # Raw scores
+    combined = create_combined_chart(7.5, 6, 10)  # Raw scores
+    print("✅ Charts generated successfully (DASS-21, smooth arcs, no gaps)")
     return charts, combined
 
 

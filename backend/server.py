@@ -294,11 +294,16 @@ def generate_charts():
             
             charts = result.get('charts', {})
             
-            # Calculate severity levels
+            # Calculate severity levels (DASS-21)
+            # Convert raw scores (0-21) to DASS-42 equivalent (0-42) for severity
+            depression_converted = depression_score * 2
+            anxiety_converted = anxiety_score * 2
+            stress_converted = stress_score * 2
+            
             severity_levels = {
-                'depression': get_severity_level(depression_score, 27, 'Depression (PHQ-9)'),
-                'anxiety': get_severity_level(anxiety_score, 21, 'Anxiety (GAD-7)'),
-                'stress': get_severity_level(stress_score, 40, 'Stress (PSS-10)')
+                'depression': get_severity_level(depression_converted, 42, 'Depression (DASS-21)'),
+                'anxiety': get_severity_level(anxiety_converted, 42, 'Anxiety (DASS-21)'),
+                'stress': get_severity_level(stress_converted, 42, 'Stress (DASS-21)')
             }
             
             print(f"✅ Charts generated successfully!")
@@ -327,13 +332,14 @@ def generate_charts():
                 'message': 'Chart generation failed. Please try again.'
             }), 500
     
-    else:  # GET request - return sample charts
+    else:  # GET request - return sample charts (DASS-21)
         try:
-            charts = generate_assessment_charts(9, 7, 14)
+            # Sample raw scores (0-21 range)
+            charts = generate_assessment_charts(7.5, 6, 10)
             severity_levels = {
-                'depression': get_severity_level(9, 27, 'Depression (PHQ-9)'),
-                'anxiety': get_severity_level(7, 21, 'Anxiety (GAD-7)'),
-                'stress': get_severity_level(14, 40, 'Stress (PSS-10)')
+                'depression': get_severity_level(15, 42, 'Depression (DASS-21)'),  # 7.5 * 2 = 15
+                'anxiety': get_severity_level(12, 42, 'Anxiety (DASS-21)'),  # 6 * 2 = 12
+                'stress': get_severity_level(20, 42, 'Stress (DASS-21)')  # 10 * 2 = 20
             }
             
             return jsonify({
@@ -384,9 +390,10 @@ def generate_combined_chart():
                 'message': 'Combined chart generation failed. Please try again.'
             }), 500
     
-    else:  # GET request - return sample combined chart
+    else:  # GET request - return sample combined chart (DASS-21)
         try:
-            combined_chart = create_combined_chart(9, 7, 14)
+            # Sample raw scores (0-21 range)
+            combined_chart = create_combined_chart(7.5, 6, 10)
             
             return jsonify({
                 'success': True,
